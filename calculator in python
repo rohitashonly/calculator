@@ -1,0 +1,113 @@
+# advanced_calc.py
+import tkinter as tk
+import math
+
+ALLOWED = {name: getattr(math, name) for name in
+           ("sin","tan","log","log10","pow","factorial","pi","e")}
+ALLOWED["abs"] = abs
+
+def safe_eval(expr):
+    expr = expr.replace("^", "**")
+    return eval(expr, {"__builtins__": None}, ALLOWED)
+
+class AdvancedCalc:
+    def __init__(self, root):
+        root.title("Advanced Calculator")
+        self.dark = True
+        self.build_ui(root)
+        self.set_theme()
+
+    def build_ui(self, root):
+        top = tk.Frame(root)
+        top.pack(fill="x")
+        tk.Button(top, text="Toggle Theme", command=self.toggle_theme).pack(side="left", padx=6, pady=6)
+        tk.Button(top, text="Clear History", command=self.clear_history).pack(side="left", padx=6, pady=6)
+
+        self.entry = tk.Entry(root, font=("Arial",20), justify="right")
+        self.entry.pack(fill="x", padx=8, pady=6)
+
+        center = tk.Frame(root)
+        center.pack(side="left", fill="both", expand=True)
+        right = tk.Frame(root, width=220)
+        right.pack(side="right", fill="y")
+
+        keys = [
+            ["7","8","9","/","sqrt"],
+            ["4","5","6","*","^"],
+            ["1","2","3","-","("],
+            ["0",".","=","+"," )"],
+            ["sin","cos","tan","log","pi"]
+        ]
+        for r in keys:
+            rf = tk.Frame(center)
+            rf.pack(fill="both")
+            for k in r:
+                b = tk.Button(rf, text=k, font=("Arial",12), width=6, height=2,
+                              command=lambda v=k: self.on_click(v))
+                b.pack(side="left", padx=4, pady=4)
+                b.bind("<Enter>", lambda e, btn=b: btn.config(relief="sunken"))
+                b.bind("<Leave>", lambda e, btn=b: btn.config(relief="raised"))
+
+        tk.Button(center, text="CLEAR", command=self.clear_all, bg="#c94").pack(fill="x", padx=8, pady=6)
+
+        tk.Label(right, text="History").pack()
+        self.history = tk.Listbox(right)
+        self.history.pack(fill="both", expand=True, padx=6, pady=6)
+        self.history.bind("<Double-Button-1>", self.on_history_double)
+
+    def on_history_double(self, event):
+        sel = self.history.curselection()
+        if sel:
+            s = self.history.get(sel[0])
+            # expected format: "expr = result"
+            expr = s.split(" = ")[0]
+            self.entry.delete(0, tk.END)
+            self.entry.insert(0, expr)
+
+    def on_click(self, v):
+        if v == "CLEAR":
+            self.clear_all()
+        elif v == "=":
+            expr = self.entry.get()
+            try:
+                res = safe_eval(expr)
+                self.entry.delete(0, tk.END)
+                self.entry.insert(0, str(res))
+                self.history.insert(0, f"{expr} = {res}")
+            except:
+                self.entry.delete(0, tk.END)
+                self.entry.insert(0, "Error")
+        elif v == "sqrt":
+            self.entry.insert(tk.END, "sqrt(")
+        else:
+            self.entry.insert(tk.END, v)
+
+    def clear_all(self):
+        self.entry.delete(0, tk.END)
+
+    def clear_history(self):
+        self.history.delete(0, tk.END)
+
+    def toggle_theme(self):
+        self.dark = not self.dark
+        self.set_theme()
+
+    def set_theme(self):
+        bg = "#1b1b1d" if self.dark else "#ec1717"
+        fg = "#fff" if self.dark else "#000"
+        for w in (self.entry, self.history):
+            w.config(bg=bg, fg=fg)
+        # configure all buttons colors (walk children)
+        for widget in self.entry.master.winfo_children():
+            for child in widget.winfo_children():
+                if isinstance(child, tk.Button):
+                    if self.dark:
+                        child.config(bg="#333", fg="#fff")
+                    else:
+                        child.config(bg="#ddd", fg="#000")
+
+if __name__ == "__main__":
+    root = tk.Tk()
+    root.geometry("760x520")
+    AdvancedCalc(root)
+    root.mainloop()
